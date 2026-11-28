@@ -3,10 +3,14 @@ import numpy as np
 import tensorflow as tf
 from PIL import Image
 import os
+import io
+import base64
+from pathlib import Path
 
 # --- Config ---
-MODEL_PATH = "best_pretrained_model.keras"
-EXAMPLES_DIR = "examples"
+BASE_DIR = Path(__file__).parent
+MODEL_PATH = str(BASE_DIR / "best_pretrained_model.keras")
+EXAMPLES_DIR = str(BASE_DIR / "examples")
 CLASSES = ['lung_scc', 'lung_aca', 'lung_n', 'colon_n', 'colon_aca']
 CLASS_LABELS = {
     'lung_scc': 'Lung Squamous Cell Carcinoma',
@@ -25,6 +29,16 @@ def load_model():
 
 model = load_model()
 
+def show_image(img, caption=None):
+    # Embedding as base64 so no /media URL is needed
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, format="JPEG", quality=90)
+    b64 = base64.b64encode(buf.getvalue()).decode()
+    html = f'<img src="data:image/jpeg;base64,{b64}" style="width:100%;border-radius:6px;">'
+    if caption:
+        html += f'<p style="text-align:center;opacity:0.6;font-size:0.85rem;">{caption}</p>'
+    st.markdown(html, unsafe_allow_html=True)
+
 st.title("🔬 Lung & Colon Histopathology Classifier")
 st.write("Upload a histopathological image, or click an example below to try it instantly.")
 
@@ -41,7 +55,7 @@ if example_files:
         class_key = fname.split('.')[0]
         with col:
             img_path = os.path.join(EXAMPLES_DIR, fname)
-            st.image(img_path, use_container_width=True)
+            show_image(Image.open(img_path))
             if st.button(CLASS_LABELS.get(class_key, class_key), key=fname):
                 st.session_state.selected_example = img_path
 
@@ -60,7 +74,7 @@ if image is not None:
     col1, col2 = st.columns(2)
 
     with col1:
-        st.image(image, caption="Selected Image", use_container_width=True)
+        show_image(image, caption="Selected Image")
 
     img_resized = image.resize(IMG_SIZE)
     img_array = np.array(img_resized, dtype=np.float32)
